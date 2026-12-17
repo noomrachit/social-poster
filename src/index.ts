@@ -16,6 +16,7 @@ import { tiktokAuthRouter } from "./routes/tiktok-auth.js";
 import { mcpRouter } from "./mcp.js";
 import { requireAdminOrDashboard } from "./lib/dashboard-auth.js";
 import { corsAllowlist } from "./lib/cors.js";
+import { createRateLimiter, rejectMissingTokenEarly } from "./lib/guard.js";
 import { runDuePosts } from "./lib/services.js";
 import { pool } from "./db/pool.js";
 
@@ -24,6 +25,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
 // CORS แบบ allowlist (ENV CORS_ORIGINS) — ไม่ตั้ง = ปิด; ตอบ preflight ก่อน auth
 app.use(corsAllowlist);
+// กันยิงล่ม: จำกัดคำขอต่อ IP และปัดคำขอที่ไม่มี token ทิ้งก่อนอ่าน body (ดู lib/guard.ts)
+app.use(createRateLimiter(Number(process.env.RATE_LIMIT_PER_MIN ?? 300)));
+app.use(rejectMissingTokenEarly);
 app.use(express.json({ limit: "10mb" }));
 
 // สาธารณะ: health check สำหรับ Railway (ตั้ง Healthcheck Path = /health)
